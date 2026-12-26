@@ -2,7 +2,7 @@ import logging
 from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-from . import auth, boards, elements, models, realtime  # noqa: F401 (registers tables)
+from . import auth, boards, ai, elements, models, realtime  # noqa: F401 (registers tables)
 from .config import settings
 from .db import Base, engine
 
@@ -20,6 +20,7 @@ app.include_router(auth.router)
 app.include_router(boards.router)
 app.include_router(elements.router)
 app.include_router(realtime.router)
+app.include_router(ai.router)
 
 @app.get("/health")
 def health():

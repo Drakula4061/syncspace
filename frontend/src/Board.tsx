@@ -1,6 +1,7 @@
 import Konva from "konva";
 import { useEffect, useRef, useState } from "react";
 import { Arrow, Circle, Ellipse, Group, Layer, Line, Rect, Stage, Text, Transformer } from "react-konva";
+import AiPanel, { Item } from "./AiPanel";
 import { api } from "./api";
 import { CLIENT, useLive } from "./live";
 
@@ -131,6 +132,7 @@ export default function Board({ id }: { id: string }) {
   useEffect(() => {
     const keys = (e: KeyboardEvent) => {
       const k = e.key.toLowerCase();
+      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
       const mod = e.ctrlKey || e.metaKey;
       if (mod && (k === "z" || k === "y")) { e.preventDefault(); step(k === "z" && !e.shiftKey); }
       else if (mod && k === "c") clipboard.current = current();
@@ -140,6 +142,14 @@ export default function Board({ id }: { id: string }) {
     addEventListener("keydown", keys);
     return () => removeEventListener("keydown", keys);
   });
+
+  function addMany(items: Item[]) {
+    const z = top();
+    const ox = (40 - view.x) / view.scale, oy = (150 - view.y) / view.scale;
+    items.forEach((item, i) => commit({ after: { id: crypto.randomUUID(), kind: item.kind, z_index: z + i,
+      data: { rotation: 0, width: 0, height: 0, points: [], color: "#172345", size: 3, text: "", ...item.data, x: ox + item.data.x, y: oy + item.data.y } } }));
+    setTool("select");
+  }
 
   function down(e: Konva.KonvaEventObject<PointerEvent>) {
     const hit = e.target.findAncestor(".element", true);
@@ -231,6 +241,7 @@ export default function Board({ id }: { id: string }) {
           ))}
         </Layer>
       </Stage>
+      {editable && <AiPanel boardId={id} add={addMany} />}
       <div className="absolute inset-x-2 top-2 flex flex-wrap items-center gap-2 rounded-lg border bg-(--card) p-2 text-sm shadow">
         <a className="link" href="#">← Boards</a><strong className="mr-2">{info.title}</strong>
         {(editable ? TOOLS : ["select", "hand"]).map((t) => (
