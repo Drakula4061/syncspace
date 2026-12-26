@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { Arrow, Circle, Ellipse, Group, Layer, Line, Rect, Stage, Text, Transformer } from "react-konva";
 import AiPanel, { Item } from "./AiPanel";
 import { api } from "./api";
+import TaskPanel from "./TaskPanel";
 import { CLIENT, useLive } from "./live";
 
 type Data = { x: number; y: number; rotation: number; width: number; height: number; points: number[]; color: string; size: number; text: string };
@@ -241,6 +242,7 @@ export default function Board({ id }: { id: string }) {
           ))}
         </Layer>
       </Stage>
+      <TaskPanel boardId={id} canEdit={editable} selected={current()} />
       {editable && <AiPanel boardId={id} add={addMany} />}
       <div className="absolute inset-x-2 top-2 flex flex-wrap items-center gap-2 rounded-lg border bg-(--card) p-2 text-sm shadow">
         <a className="link" href="#">← Boards</a><strong className="mr-2">{info.title}</strong>

@@ -25,6 +25,7 @@ export function useLive(board: string, onElement: (m: Update) => void, onJoin: (
         const m = JSON.parse(e.data);
         if (m.type === "joined") { self.current = m.peer; handlers.current.onJoin(); send({ type: "ping" }); }
         else if (m.type === "element") { if (m.by !== CLIENT) handlers.current.onElement(m); }
+        else if (m.type === "work") dispatchEvent(new Event("work"));
         else if (m.peer !== self.current) setPeers((all) => {
           const next = { ...all, [m.peer]: { ...all[m.peer], ...m, seen: Date.now() } };
           if (m.type === "leave") delete next[m.peer];
