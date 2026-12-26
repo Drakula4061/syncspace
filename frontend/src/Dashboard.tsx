@@ -54,7 +54,7 @@ export default function Dashboard() {
         <ul className="grid gap-4 sm:grid-cols-2 md:grid-cols-3">
           {shown.map((b) => (
             <li key={b.id} className="border-t-8 border-[#3d63dd] bg-(--card) p-4 shadow-sm">
-              <h2 className="text-xl font-bold break-words">{b.title}</h2>
+              <h2 className="text-xl font-bold break-words"><a className="link" href={`#board/${b.id}`}>{b.title}</a></h2>
               <p className="text-sm opacity-70">Updated {new Date(b.updated_at).toLocaleDateString()}</p>
               {b.role === "owner" && (
                 <div className="mt-4 flex gap-4 text-sm">
