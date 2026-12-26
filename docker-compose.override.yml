@@ -1,0 +1,8 @@
+services:
+  web:
+    image: node:22-alpine
+    working_dir: /web
+    command: sh -c "npm install && npm run dev"
+    volumes: [./frontend:/web, webmodules:/web/node_modules]
+    ports: ["127.0.0.1:5173:5173"]
+volumes: {webmodules: {}}

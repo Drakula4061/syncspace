@@ -1,0 +1,10 @@
+@import "tailwindcss";
+:root { color-scheme: light dark; --paper:#f7f9fc; --ink:#172345; --dot:#c5cee0; --card:#fff; }
+@media (prefers-color-scheme: dark) { :root { --paper:#141a2b; --ink:#e8ecf7; --dot:#303a55; --card:#1d253b; } }
+body { font-family:"Bricolage Grotesque",system-ui,sans-serif; color:var(--ink); min-height:100vh;
+  background:var(--paper) radial-gradient(var(--dot) 1px, transparent 1px) 0 0/22px 22px; }
+@layer components {
+  .field { @apply w-full rounded-md border border-current/25 bg-(--card) px-3 py-2; }
+  .btn { @apply rounded-md bg-[#ffd84d] px-4 py-2 font-bold text-[#172345] cursor-pointer disabled:opacity-50; }
+  .link { @apply underline underline-offset-4 cursor-pointer; }
+}
