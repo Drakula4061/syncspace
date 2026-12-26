@@ -1,7 +1,8 @@
 import Konva from "konva";
 import { useEffect, useRef, useState } from "react";
-import { Arrow, Ellipse, Group, Layer, Line, Rect, Stage, Text, Transformer } from "react-konva";
+import { Arrow, Circle, Ellipse, Group, Layer, Line, Rect, Stage, Text, Transformer } from "react-konva";
 import { api } from "./api";
+import { CLIENT, useLive } from "./live";
 
 type Data = { x: number; y: number; rotation: number; width: number; height: number; points: number[]; color: string; size: number; text: string };
 type El = { id: string; kind: string; data: Data; z_index: number };
@@ -42,6 +43,8 @@ export default function Board({ id }: { id: string }) {
   const undo = useRef<Change[]>([]);
   const redo = useRef<Change[]>([]);
   const clipboard = useRef<El>();
+  const pending = useRef<Record<string, number>>({});
+  const stale = useRef(false);
   const editable = info.role !== "viewer";
   const base = `/boards/${id}/elements`;
 
@@ -66,12 +69,13 @@ export default function Board({ id }: { id: string }) {
     const key = (after ?? before)!.id;
     setEls((list) => [...list.filter((e) => e.id !== key), ...(after ? [after] : [])].sort((a, b) => a.z_index - b.z_index));
     setStatus("Saving…");
+    pending.current[key] = (pending.current[key] ?? 0) + 1;
     queue.current = queue.current.then(async () => {
       try {
         const version = versions.current[key] ?? 0;
         const r = after
-          ? await api<{ version: number }>(`${base}/${key}`, "PUT", { kind: after.kind, data: after.data, z_index: after.z_index, version })
-          : await api<{ version: number }>(`${base}/${key}?version=${version}`, "DELETE");
+          ? await api<{ version: number }>(`${base}/${key}?client=${CLIENT}`, "PUT", { kind: after.kind, data: after.data, z_index: after.z_index, version })
+          : await api<{ version: number }>(`${base}/${key}?version=${version}&client=${CLIENT}`, "DELETE");
         versions.current[key] = r.version;
         setStatus("Saved");
       } catch (e) {
@@ -79,9 +83,25 @@ export default function Board({ id }: { id: string }) {
         redo.current = [];
         await load().catch(() => {});
         setStatus("Not saved: " + (e as Error).message);
+      } finally {
+        if (!--pending.current[key]) delete pending.current[key];
+        if (stale.current && !Object.keys(pending.current).length) {
+          stale.current = false;
+          await load().catch(() => {});
+        }
       }
     });
   }
+  const { peers, sendCursor } = useLive(id, (m) => {
+    if (pending.current[m.id]) return void (stale.current = true);
+    if (m.version <= (versions.current[m.id] ?? 0)) return;
+    versions.current[m.id] = m.version;
+    const keep = (c: Change) => (c.after ?? c.before)!.id !== m.id;
+    undo.current = undo.current.filter(keep);
+    redo.current = redo.current.filter(keep);
+    setEls((list) => [...list.filter((e) => e.id !== m.id), ...(m.element ? [m.element as El] : [])].sort((x, y) => x.z_index - y.z_index));
+  }, () => load().catch((e) => setStatus(e.message)));
+
   function commit(c: Change) {
     undo.current.push(c);
     redo.current = [];
@@ -139,6 +159,8 @@ export default function Board({ id }: { id: string }) {
     } else setDraft(el);
   }
   function move() {
+    const at = stage.current!.getRelativePointerPosition();
+    if (at) sendCursor(at.x, at.y);
     if (!draft) return;
     const p = stage.current!.getRelativePointerPosition()!;
     const d = draft.data;
@@ -169,10 +191,13 @@ export default function Board({ id }: { id: string }) {
   }
   function exportPng() {
     transformer.current?.nodes([]);
+    const cursors = stage.current!.findOne(".cursors")!;
+    cursors.hide();
     const a = document.createElement("a");
     a.href = stage.current!.toDataURL({ pixelRatio: 2 });
     a.download = `${info.title}.png`;
     a.click();
+    cursors.show();
     setSelected("");
   }
 
@@ -197,6 +222,14 @@ export default function Board({ id }: { id: string }) {
           ))}
           <Transformer ref={transformer} />
         </Layer>
+        <Layer name="cursors" listening={false}>
+          {peers.filter((p) => p.x !== undefined).map((p) => (
+            <Group key={p.peer} x={p.x} y={p.y} scaleX={1 / view.scale} scaleY={1 / view.scale}>
+              <Circle radius={6} fill="#d6336c" />
+              <Text text={p.name} x={9} y={6} fontSize={14} fill="#d6336c" />
+            </Group>
+          ))}
+        </Layer>
       </Stage>
       <div className="absolute inset-x-2 top-2 flex flex-wrap items-center gap-2 rounded-lg border bg-(--card) p-2 text-sm shadow">
         <a className="link" href="#">← Boards</a><strong className="mr-2">{info.title}</strong>
@@ -212,6 +245,21 @@ export default function Board({ id }: { id: string }) {
         <button className="link" onClick={() => (clipboard.current = current())}>Copy</button>
         <button className="link" onClick={paste}>Paste</button>
         <button className="link" onClick={exportPng}>Export PNG</button>
+        {info.role === "owner" && ["editor", "viewer"].map((role) => (
+          <button key={role} className="link" onClick={async () => {
+            try {
+              const r = await api<{ token: string }>(`/boards/${id}/invites`, "POST", { role });
+              prompt(`Copy this ${role} invite link`, `${location.origin}/#invite/${r.token}`);
+            } catch (e) {
+              setStatus((e as Error).message);
+            }
+          }}>Invite {role}</button>
+        ))}
+        {peers.map((p) => (
+          <span key={p.peer} title={`${p.name} is online`} className="grid size-7 place-items-center rounded-full bg-[#d6336c] font-bold text-white">
+            {p.name[0].toUpperCase()}
+          </span>
+        ))}
         <span role="status">{status}</span>
       </div>
     </div>

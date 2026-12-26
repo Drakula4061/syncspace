@@ -1,3 +1,4 @@
+import json
 import uuid
 from typing import Literal
 from fastapi import APIRouter, Depends, HTTPException
@@ -7,7 +8,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 from .db import get_db
 from .models import Board, BoardElement, BoardMember, User
-from .security import current_user
+from .security import cache, current_user
 
 router = APIRouter(prefix="/api/boards/{board_id}/elements", tags=["elements"])
 
@@ -44,6 +45,10 @@ def change(db, board_id, element_id, version, **values):
     if not done.rowcount:
         raise HTTPException(409, "Someone else changed this item. The board was reloaded.")
 
+def publish(board_id, element_id, version, element, client):
+    cache.publish(f"board:{board_id}", json.dumps({"type": "element", "id": str(element_id),
+        "version": version, "element": element, "by": client}))
+
 def touch(db, board_id):
     db.execute(update(Board).where(Board.id == board_id).values(updated_at=func.now()))
     db.commit()
@@ -58,7 +63,7 @@ def read(board_id: uuid.UUID, user: User = Depends(current_user), db: Session = 
         for e in rows]}
 
 @router.put("/{element_id}")
-def save(board_id: uuid.UUID, element_id: uuid.UUID, body: Element,
+def save(board_id: uuid.UUID, element_id: uuid.UUID, body: Element, client: str = "",
          user: User = Depends(current_user), db: Session = Depends(get_db)):
     member(board_id, user, db, write=True)
     values = {"kind": body.kind, "data": body.data.model_dump(), "z_index": body.z_index}
@@ -71,12 +76,14 @@ def save(board_id: uuid.UUID, element_id: uuid.UUID, body: Element,
     else:
         change(db, board_id, element_id, body.version, deleted=False, **values)
     touch(db, board_id)
+    publish(board_id, element_id, body.version + 1, {"id": str(element_id), **values}, client)
     return {"version": body.version + 1}
 
 @router.delete("/{element_id}")
-def remove(board_id: uuid.UUID, element_id: uuid.UUID, version: int,
+def remove(board_id: uuid.UUID, element_id: uuid.UUID, version: int, client: str = "",
            user: User = Depends(current_user), db: Session = Depends(get_db)):
     member(board_id, user, db, write=True)
     change(db, board_id, element_id, version, deleted=True)
     touch(db, board_id)
+    publish(board_id, element_id, version + 1, None, client)
     return {"version": version + 1}
