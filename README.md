@@ -1,35 +1,51 @@
 # SyncSpace
-Real-time collaborative whiteboard. **Status: steps 1-2 (backend, database, auth).** No frontend yet. Code has not been run yet.
 
-## Architecture
-React + Konva + Zustand  --REST/WebSocket-->  FastAPI  -->  PostgreSQL (durable state)
-                                                      -->  Redis (rate limits; later presence, pub/sub)
+A real-time collaborative whiteboard with AI-assisted brainstorming, built with React, FastAPI, PostgreSQL and Redis.
 
-    backend/app/   config.py    env settings
-                   db.py        engine and sessions
-                   models.py    all tables
-                   security.py  hashing, JWT, rate limit
-                   auth.py      auth and profile API
-                   main.py      app, CORS, logging
-    backend/tests/ auth tests
-    frontend/      (step 3) src/{api,stores,pages,canvas}
+![Two users working on an AI-generated mind map](docs/collaboration.png)
 
-## Run
-    cp .env.example .env      # set JWT_SECRET: openssl rand -hex 32
-    docker compose up --build # API docs: http://localhost:8000/docs
-    docker compose run --rm api python -m pytest
+## Features
+- **Whiteboard:** pen, shapes, arrows, text and sticky notes; move, resize, rotate, undo/redo, zoom and PNG export.
+- **Live collaboration:** shared cursors, online indicators, invite links with editor or viewer access, autosave and stale-edit detection.
+- **AI assistant (Google Gemini):** brainstorming, flowcharts, mind maps and board summaries, plus voice notes through the browser.
+- **Planning:** voting on ideas, and tasks with assignee, priority, status and deadline.
+- **Version history:** activity log, version previews and restore.
+- **Accounts:** registration, login, password reset and profile name.
 
-## API (/api/auth)
-| Method | Path | Purpose |
-|---|---|---|
-| POST | /register, /login | returns access token |
-| POST | /logout | revokes all of the user's tokens |
-| GET, PATCH | /me | read or rename profile |
-| POST | /forgot-password, /reset-password | single-use, 30 min link |
+## Tech stack
+| Layer | Tools |
+|---|---|
+| Frontend | React, TypeScript, Tailwind CSS, Konva, Zustand |
+| Backend | FastAPI, SQLAlchemy, WebSockets |
+| Data | PostgreSQL, Redis (pub/sub and rate limiting) |
+| Running | Docker Compose |
 
-No email provider yet: in development (DEV=true) the reset link is written to the API log.
+## How it works
+    Browser --REST--> FastAPI --> PostgreSQL (saved state)
+    Browser <--WebSocket-- FastAPI <--> Redis pub/sub (live updates, cursors)
 
-## Roadmap
-3 dashboard + boards API, 4 canvas, 5 realtime and permissions (element `version` rejects stale edits),
-6 AI, 7 tasks/voting, 8 tests, 9 deployment. Add Alembic before the schema changes
-(tables are currently created at startup). Profile pictures arrive with cloud storage.
+Every change is saved through the REST API and then broadcast to the other users on the board. Each item has a version number, so an edit made from stale data is rejected.
+
+## Security
+Argon2 password hashing, revocable JWTs, permission checks on the server, input validation, rate limits on sensitive endpoints, and secrets kept in `.env`.
+
+## Run locally
+Requires Docker Desktop.
+
+1. Copy `.env.example` to `.env`.
+2. Set `JWT_SECRET` to a random string of at least 32 characters.
+3. For the AI features, add `GEMINI_API_KEY` (and optionally `GEMINI_MODEL`).
+4. Run `docker compose up --build`, then open http://localhost:5173.
+
+Tests: `docker compose exec api python -m pytest`
+
+API documentation: http://localhost:8000/docs
+
+## Status and roadmap
+Runs locally; not deployed yet. Planned:
+
+- Production setup and deployment, database migrations and email delivery
+- Frontend tests
+- Image uploads, connectors, grid and alignment, PDF export
+- Presentation and focus modes, comments, templates, profile pictures
+- Member management, and automatic grouping and duplicate detection for notes
