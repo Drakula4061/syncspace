@@ -18,7 +18,7 @@ export function useLive(board: string, onElement: (m: Update) => void, onJoin: (
     let closed = false;
     let retry = 0;
     function connect() {
-      const ws = new WebSocket(`ws://localhost:8000/api/boards/${board}/ws`);
+      const ws = new WebSocket(`${import.meta.env.DEV ? "ws://localhost:8000" : location.origin.replace(/^http/, "ws")}/api/boards/${board}/ws`);
       socket.current = ws;
       ws.onopen = () => ws.send(JSON.stringify({ token: useAuth.getState().token }));
       ws.onmessage = (e) => {

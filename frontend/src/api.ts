@@ -1,6 +1,6 @@
 import { create } from "zustand";
 
-const API = "http://localhost:8000/api";
+const API = import.meta.env.DEV ? "http://localhost:8000/api" : "/api";
 
 export const useAuth = create<{ token: string | null; setToken: (t: string | null) => void }>((set) => ({
   token: localStorage.getItem("token"),

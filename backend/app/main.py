@@ -1,7 +1,9 @@
+import os
 import logging
 from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.staticfiles import StaticFiles
 from . import auth, boards, ai, elements, models, realtime, tasks, history  # noqa: F401 (registers tables)
 from .config import settings
 from .db import Base, engine
@@ -27,3 +29,7 @@ app.include_router(history.router)
 @app.get("/health")
 def health():
     return {"status": "ok"}
+
+# Production image only: serve the built frontend. Must stay after all routes.
+if os.path.isdir("static"):
+    app.mount("/", StaticFiles(directory="static", html=True))

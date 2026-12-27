@@ -52,7 +52,7 @@ export default function Auth() {
       </form>
       <p role="status" className="mt-3 min-h-6">{message}</p>
       <div className="mt-3 flex gap-4">
-        {(["login", "register", "forgot"] as Mode[]).filter((m) => m !== mode).map((m) => (
+        {(["login", "register", "forgot"] as Mode[]).filter((m) => m !== mode && (import.meta.env.DEV || m !== "forgot")).map((m) => (
           <button key={m} className="link" onClick={() => { setMode(m); setMessage(""); }}>
             {m === "forgot" ? "Forgot password" : labels[m]}
           </button>
