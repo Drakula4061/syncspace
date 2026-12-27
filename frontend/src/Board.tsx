@@ -4,6 +4,7 @@ import { Arrow, Circle, Ellipse, Group, Layer, Line, Rect, Stage, Text, Transfor
 import AiPanel, { Item } from "./AiPanel";
 import { api } from "./api";
 import TaskPanel from "./TaskPanel";
+import HistoryPanel from "./HistoryPanel";
 import { CLIENT, useLive } from "./live";
 
 type Data = { x: number; y: number; rotation: number; width: number; height: number; points: number[]; color: string; size: number; text: string };
@@ -11,7 +12,7 @@ type El = { id: string; kind: string; data: Data; z_index: number };
 type Change = { before?: El; after?: El };
 const TOOLS = ["select", "hand", "pen", "eraser", "sticky", "text", "rect", "ellipse", "triangle", "line", "arrow"];
 
-function Shape({ el }: { el: El }) {
+export function Shape({ el }: { el: El }) {
   const d = el.data;
   const stroke = { stroke: d.color, strokeWidth: d.size, hitStrokeWidth: Math.max(d.size, 16), lineCap: "round" as const, lineJoin: "round" as const };
   if (el.kind === "pen" || el.kind === "line") return <Line points={d.points} {...stroke} />;
@@ -242,6 +243,7 @@ export default function Board({ id }: { id: string }) {
           ))}
         </Layer>
       </Stage>
+      <HistoryPanel boardId={id} canEdit={editable} />
       <TaskPanel boardId={id} canEdit={editable} selected={current()} />
       {editable && <AiPanel boardId={id} add={addMany} />}
       <div className="absolute inset-x-2 top-2 flex flex-wrap items-center gap-2 rounded-lg border bg-(--card) p-2 text-sm shadow">

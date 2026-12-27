@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 from .db import get_db
 from .models import Board, BoardElement, BoardMember, User
 from .security import cache, current_user
+from .versions import record, snapshot_if_due
 
 router = APIRouter(prefix="/api/boards/{board_id}/elements", tags=["elements"])
 
@@ -66,6 +67,7 @@ def read(board_id: uuid.UUID, user: User = Depends(current_user), db: Session = 
 def save(board_id: uuid.UUID, element_id: uuid.UUID, body: Element, client: str = "",
          user: User = Depends(current_user), db: Session = Depends(get_db)):
     member(board_id, user, db, write=True)
+    snapshot_if_due(db, board_id, user)
     values = {"kind": body.kind, "data": body.data.model_dump(), "z_index": body.z_index}
     if body.version == 0:
         db.add(BoardElement(id=element_id, board_id=board_id, **values))
@@ -75,6 +77,7 @@ def save(board_id: uuid.UUID, element_id: uuid.UUID, body: Element, client: str 
             raise HTTPException(409, "That item already exists")
     else:
         change(db, board_id, element_id, body.version, deleted=False, **values)
+    record(db, board_id, user, f"{'changed' if body.version else 'added'} item: {body.kind}")
     touch(db, board_id)
     publish(board_id, element_id, body.version + 1, {"id": str(element_id), **values}, client)
     return {"version": body.version + 1}
@@ -83,7 +86,9 @@ def save(board_id: uuid.UUID, element_id: uuid.UUID, body: Element, client: str 
 def remove(board_id: uuid.UUID, element_id: uuid.UUID, version: int, client: str = "",
            user: User = Depends(current_user), db: Session = Depends(get_db)):
     member(board_id, user, db, write=True)
+    snapshot_if_due(db, board_id, user)
     change(db, board_id, element_id, version, deleted=True)
+    record(db, board_id, user, "deleted an item")
     touch(db, board_id)
     publish(board_id, element_id, version + 1, None, client)
     return {"version": version + 1}
